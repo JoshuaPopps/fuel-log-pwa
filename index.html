@@ -29,7 +29,7 @@
     </label>
     <div id="fillup-list"></div>
 
-    <h2>Log a fill-up</h2>
+    <h2 id="form-heading">Log a fill-up</h2>
     <form id="fillup-form" class="card">
       <div class="grid">
         <label>Bike<select id="f-bike" required></select></label>
@@ -42,7 +42,8 @@
       <label class="check"><input type="checkbox" id="f-partial"> Partial fill — not a full tank</label>
       <p class="muted">A partial fill still counts in gallons and cost, but it has no MPG — and neither does the fill-up after it. MPG needs two consecutive full tanks.</p>
       <label>Notes<textarea id="f-notes" rows="2" placeholder="e.g. ethanol-free, high test"></textarea></label>
-      <button type="submit" class="primary">Log fill-up</button>
+      <button type="submit" class="primary" id="fillup-submit">Log fill-up</button>
+      <button type="button" class="secondary" id="fillup-cancel" style="display:none">Cancel edit</button>
     </form>
   </section>
 
