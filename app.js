@@ -439,6 +439,43 @@ function sampleStore() {
 /* ------------------------------------------------------------------ */
 /* DOM layer — browser only. The pure logic above runs in Node tests. */
 /* ------------------------------------------------------------------ */
+/* Odometer sanity guards (Dec 20, 2026): warn, never block. A missed
+   fill-up or typo'd odometer otherwise poisons every MPG figure.
+   Full-tank MPG already only counts full-to-full segments; this
+   catches the entry that would manufacture an absurd segment. */
+function odometerWarnings(store, fields, editingId) {
+  var warnings = [];
+  var odo = Number(fields.odometer), gal = Number(fields.gallons);
+  if (isNaN(odo)) return warnings;
+  var others = (store.fillups || []).filter(function (f) {
+    return f.bike_key === fields.bike_key && f.id !== editingId;
+  }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.odometer - b.odometer; });
+  var prev = null, next = null;
+  others.forEach(function (f) {
+    if (f.date <= fields.date) prev = f;
+    else if (!next) next = f;
+  });
+  if (prev && odo < prev.odometer)
+    warnings.push('Odometer goes backwards: ' + odo.toLocaleString('en-US') +
+      ' mi is below the previous fill-up at ' + prev.odometer.toLocaleString('en-US') +
+      ' mi (' + prev.date + '). Typo, or a backfill?');
+  if (next && odo > next.odometer)
+    warnings.push('Odometer jumps past the next fill-up (' +
+      next.odometer.toLocaleString('en-US') + ' mi on ' + next.date + ').');
+  if (prev && odo > prev.odometer) {
+    var miles = odo - prev.odometer;
+    if (miles > 2000)
+      warnings.push(miles.toLocaleString('en-US') + ' miles since the last fill-up — missed fill-ups in between?');
+    if (!fields.partial && !prev.partial && gal > 0) {
+      var mpg = miles / gal;
+      if (mpg > 120 || mpg < 5)
+        warnings.push('That works out to ' + Math.round(mpg * 10) / 10 +
+          ' MPG full-to-full, which looks like a typo or a missed fill-up.');
+    }
+  }
+  return warnings;
+}
+
 if (typeof document !== 'undefined') {
   var BikeProfile = (typeof window !== 'undefined' && window.PG_BikeProfile) ? window.PG_BikeProfile : null;
   var SWUpdate = (typeof window !== 'undefined' && window.PG_SWUpdate) ? window.PG_SWUpdate : null;
@@ -808,6 +845,8 @@ if (typeof document !== 'undefined') {
       partial: el('f-partial').checked,
       notes: el('f-notes').value
     };
+    var warnings = odometerWarnings(store, fields, editingId);
+    if (warnings.length && !window.confirm(warnings.join('\n\n') + '\n\nSave anyway?')) return;
     try {
       var f;
       if (editingId) {
@@ -936,6 +975,7 @@ if (typeof module !== 'undefined' && module.exports) {
     nextFillupId: nextFillupId, fillupsForBike: fillupsForBike,
     addFillup: addFillup, getFillup: getFillup, updateFillup: updateFillup,
     deleteFillup: deleteFillup, hasFillup: hasFillup, mpgSegmentEligible: mpgSegmentEligible,
+    odometerWarnings: odometerWarnings,
     fillupRows: fillupRows, bikeStats: bikeStats, allBikeStats: allBikeStats,
     validateImport: validateImport,
     bikeFuelExport: bikeFuelExport, bikeFuelText: bikeFuelText,

@@ -293,8 +293,8 @@ check('export filename falls back to bike for an empty name',
   check('id counter survives a backup round-trip (no reuse after delete)',
     backup.next_id === 7 && app.nextFillupId(backup) === 'f7');
   var sw = require('fs').readFileSync(__dirname + '/sw.js', 'utf8');
-  check('service worker deletes only its own cache prefix (v12)',
-    sw.indexOf("CACHE_PREFIX + 'v12'") >= 0 &&
+  check('service worker deletes only its own cache prefix (v13)',
+    sw.indexOf("CACHE_PREFIX + 'v13'") >= 0 &&
     sw.indexOf('k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE') >= 0);
   check('LICENSE, NOTICE.md, and non-affiliation disclaimer ship',
     require('fs').readFileSync(__dirname + '/LICENSE', 'utf8').indexOf('MIT License') === 0 &&
@@ -331,6 +331,19 @@ check('export filename falls back to bike for an empty name',
     rows.some(function (r) { return r.mpgNote.indexOf('out of order') >= 0; }));
   check('phantom segments stay out of the running average',
     app.bikeStats(p, 'b1').avgMpg === null);
+})();
+
+
+/* --- Dec 20, 2026 sweep: odometer sanity guards --- */
+(function () {
+  var s = app.emptyStore();
+  app.addFillup(s, { bike_key: 'b1', date: '2026-01-01', odometer: 10000, gallons: 4, price_per_gal: 4 });
+  check('guard warns odometer backwards',
+    app.odometerWarnings(s, { bike_key: 'b1', date: '2026-01-10', odometer: 9000, gallons: 4 }).length >= 1);
+  check('guard warns absurd MPG',
+    app.odometerWarnings(s, { bike_key: 'b1', date: '2026-01-10', odometer: 11000, gallons: 4 }).some(function (w) { return w.includes('MPG'); }));
+  check('guard quiet on a normal fill-up',
+    app.odometerWarnings(s, { bike_key: 'b1', date: '2026-01-10', odometer: 10180, gallons: 4 }).length === 0);
 })();
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

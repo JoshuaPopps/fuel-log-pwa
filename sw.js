@@ -1,12 +1,12 @@
 /* Fuel Log service worker — app-shell cache so the logbook
  * works offline in the garage. Version the cache name on release. */
 var CACHE_PREFIX = 'fuel-log-';
-var CACHE = CACHE_PREFIX + 'v12';
+var CACHE = CACHE_PREFIX + 'v13';
 var ASSETS = [
   './bike-families.js',
   './bike-art.js',
   './bike-picker.js',
-  './', './index.html', './styles.css', './polish.css', './app.js', './polish.js', './bike-hero.js',
+  './', './styles.css', './polish.css', './app.js', './polish.js', './bike-hero.js',
   './sw-update.js', './bike-profile.js',
   './manifest.webmanifest',
   './assets/hero-fuel-log.svg',
@@ -43,7 +43,9 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(function (cached) {
-      return cached || fetch(event.request);
+      return cached || fetch(event.request).catch(function () {
+        return event.request.mode === 'navigate' ? caches.match('./', { ignoreSearch: true }) : Response.error();
+      });
     })
   );
 });
