@@ -8,9 +8,7 @@
 <meta name="theme-color" content="#070709">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+<!-- Fonts are self-hosted (embedded @font-face data URIs in styles.css, precached with it by sw.js): no Google Fonts request, the 1990 look works offline. -->
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -24,7 +22,13 @@
 <main>
   <!-- LOG -->
   <section id="view-log" class="view active">
-    <label>Bike
+    <div class="card bike-picker" id="bike-picker">
+      <h2 id="bike-picker-heading">Start with your bike</h2>
+      <p class="muted" id="bike-picker-note">Pick your bike and this app is just for that bike. No bike of your own yet? Add yours — or browse everything.</p>
+      <div class="bike-choices" id="bike-choices"></div>
+    </div>
+    <div id="scoped-content">
+    <label class="bike-select-wrap">Show fill-ups for
       <select id="log-bike"></select>
     </label>
     <div id="fillup-list"></div>
@@ -32,26 +36,30 @@
     <h2 id="form-heading">Log a fill-up</h2>
     <form id="fillup-form" class="card">
       <div class="grid">
-        <label>Bike<select id="f-bike" required></select></label>
+        <label class="bike-select-wrap">Bike<select id="f-bike" required></select></label>
         <label>Date<input type="date" id="f-date" required></label>
         <label>Odometer (mi)<input type="number" id="f-odometer" inputmode="numeric" min="0" step="1" required placeholder="e.g. 42300"></label>
         <label>Gallons<input type="number" id="f-gallons" inputmode="decimal" min="0" step="0.001" required placeholder="e.g. 4.3"></label>
         <label>Price per gallon ($)<input type="number" id="f-price" inputmode="decimal" min="0" step="0.01" required placeholder="e.g. 3.89"></label>
-        <label>Station (optional)<input type="text" id="f-station" placeholder="e.g. QT — 51st Ave"></label>
       </div>
-      <label class="check"><input type="checkbox" id="f-partial"> Partial fill — not a full tank</label>
-      <p class="muted">A partial fill still counts in gallons and cost, but it has no MPG — and neither does the fill-up after it. MPG needs two consecutive full tanks.</p>
-      <label>Notes<textarea id="f-notes" rows="2" placeholder="e.g. ethanol-free, high test"></textarea></label>
+      <details class="more">
+        <summary>More options — station, partial fill, notes</summary>
+        <label>Station (optional)<input type="text" id="f-station" placeholder="e.g. the station on Main St"></label>
+        <label class="check"><input type="checkbox" id="f-partial"> Partial fill — not a full tank</label>
+        <p class="muted">A partial fill still counts in gallons and cost, but it has no MPG — and neither does the fill-up after it. MPG needs two consecutive full tanks.</p>
+        <label>Notes<textarea id="f-notes" rows="2" placeholder="e.g. ethanol-free, high test"></textarea></label>
+      </details>
       <button type="submit" class="primary" id="fillup-submit">Log fill-up</button>
       <button type="button" class="secondary" id="fillup-cancel" style="display:none">Cancel edit</button>
     </form>
+    </div>
   </section>
 
   <!-- SUMMARY -->
   <section id="view-summary" class="view">
     <h2>Summary</h2>
     <p class="muted">MPG = miles since the previous fill-up ÷ gallons at this fill-up. The running average uses full-to-full segments only — never an average of rounded per-fill-up figures. Cost per mile is total cost ÷ total miles.</p>
-    <label>Bike
+    <label class="bike-select-wrap">Bike
       <select id="summary-bike"></select>
     </label>
     <div id="summary-cards"></div>
@@ -60,7 +68,7 @@
   <!-- BIKES -->
   <section id="view-bikes" class="view">
     <h2>Bikes</h2>
-    <p class="muted">Bikes live in the shared Pocket Garage roster — the same b1/b2/b3 list the other apps use. Add a bike here and it is added to that roster for every app. There is no delete-bike here: roster management belongs to the landing dashboard, so a mistyped bike is removed there, not here.</p>
+    <p class="muted">Your bikes live in the Pocket Garage roster on this device. A fresh install starts with one demo bike — a 1995 Harley-Davidson Fat Boy — so you can see how it works. Remove the demo and add your own. Removing a bike does not delete its records; they stay in your backup under the bike&rsquo;s key.</p>
     <div id="bikes-list"></div>
 
     <h3>Add a bike</h3>
@@ -83,30 +91,34 @@
     <div class="card">
       <h3>Export</h3>
       <p class="muted">The backup is the whole fuel log — every bike, every fill-up. The per-bike export below is one bike's fill-ups, as JSON or readable plain text.</p>
-      <button id="export-btn" class="primary">Download JSON backup</button>
-      <button id="copy-export-btn" class="secondary">Copy JSON to clipboard</button>
+      <button id="export-btn" class="primary">Download backup</button>
+      <details class="more">
+        <summary>More ways to export</summary>
+        <button id="copy-export-btn" class="secondary">Copy JSON to clipboard</button>
+      </details>
     </div>
-    <div class="card">
-      <h3>Export one bike</h3>
+    <details class="more card">
+      <summary>Export one bike only</summary>
       <label>Bike<select id="export-bike"></select></label>
       <button id="export-json-btn" class="primary">Download JSON (this bike)</button>
       <button id="export-text-btn" class="secondary">Download text (this bike)</button>
       <button id="copy-text-btn" class="secondary">Copy text</button>
-    </div>
+    </details>
     <div class="card">
       <h3>Import</h3>
-      <p class="muted">Import replaces the current fuel log. Export first if you want to keep it. Fill-ups pointing at a bike the shared roster doesn't have yet still load — they show under their roster key until that bike is added.</p>
+      <p class="muted">Import replaces the current fuel log. Export first if you want to keep it. Fill-ups pointing at a bike your roster doesn't have yet still load — they show under their roster key until that bike is added.</p>
       <label>From file<input type="file" id="import-file" accept=".json,application/json"></label>
       <label>Or paste JSON<textarea id="import-text" rows="4"></textarea></label>
       <button id="import-btn" class="primary">Import fuel log</button>
     </div>
-    <div class="card">
+    <details class="more card">
+      <summary>Example data &amp; delete</summary>
       <h3>Try it out</h3>
-      <p class="muted">Loads example fill-ups on the 1995 Fat Boy so you can see MPG, the running average, and what a partial fill does to the chain — before entering your own numbers. The example prices are example prices only.</p>
+      <p class="muted">Loads example fill-ups on the demo Fat Boy so you can see MPG, the running average, and what a partial fill does to the chain — before entering your own numbers. The example prices are example prices only.</p>
       <button id="sample-btn" class="secondary">Load example data</button>
       <button id="clear-btn" class="danger">Delete all fill-ups</button>
-      <p class="muted">Delete clears this app's fill-ups only. The shared bike roster is not touched.</p>
-    </div>
+      <p class="muted">Delete clears this app's fill-ups only. Your bike roster is not touched.</p>
+    </details>
   </section>
 </main>
 
@@ -114,7 +126,7 @@
   <button class="navbtn active" data-view="log">Log</button>
   <button class="navbtn" data-view="summary">Summary</button>
   <button class="navbtn" data-view="bikes">Bikes</button>
-  <button class="navbtn" data-view="data">Data</button>
+  <button class="navbtn" data-view="data">Backup</button>
 </nav>
 
 <div id="toast" class="toast" role="status"></div>
@@ -128,5 +140,6 @@
     });
   }
 </script>
+<footer><p class="disclaimer">Independent project. Not affiliated with or endorsed by Harley-Davidson, S&S Cycle, Keihin, or Clymer. All trademarks belong to their owners.</p></footer>
 </body>
 </html>

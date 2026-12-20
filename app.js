@@ -3,14 +3,15 @@
  * No build step, no dependencies, no account, no server. Fill-ups live
  * in this device's localStorage and move as one plain JSON file.
  *
- * Bikes live in the SHARED Pocket Garage roster (the "pocket-garage-
- * bikes" key, via the vendored bike-profile.js — the same b1/b2/b3
- * roster the other apps use). This app never invents a second bike
- * model: a fill-up points at a roster key, and the roster is the
- * only place bike names live. Add a bike here and it is added to the
- * shared roster; there is no delete-bike here in v1 — roster
- * management belongs to the landing dashboard (Phase 2), so a bike
- * you mistype is removed there, not here.
+ * Bikes live in the Pocket Garage roster (the "pocket-garage-bikes"
+ * key, via the vendored bike-profile.js). A fresh install seeds ONE
+ * demo bike — a generic 1995 Harley-Davidson Fat Boy, labelled demo
+ * and removable; no other demo profiles, no personal specifics.
+ * This app never invents a second bike model: a fill-up points at a
+ * roster key, and the roster is the only place bike names live.
+ * Bike-profile-first: first run picks a bike (or All bikes) and the
+ * app scopes to it; the choice is stored per app so this app works
+ * standalone.
  *
  * MPG rule, stated plainly wherever MPG appears:
  *   MPG for a fill-up = miles since the previous fill-up on that bike
@@ -35,6 +36,8 @@
 /* ------------------------------------------------------------------ */
 var STORAGE_KEY = 'fuel-log-v1';
 var VERSION = 1;
+/* Per-app bike choice: a roster key, 'all', or absent (first run). */
+var SELECTED_BIKE_KEY = 'fuel-log-selected-bike';
 
 /* ------------------------------------------------------------------ */
 /* Small pure helpers                                                  */
@@ -414,7 +417,7 @@ function exportFilename(bikeName, ext) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Sample data — the 1995 Fat Boy (b1), real arithmetic, no invented  */
+/* Sample data — the demo Fat Boy (b1), real arithmetic, no invented  */
 /* prices beyond the example itself. Every number below is one the    */
 /* sample types in; MPG and totals are computed by the same code the  */
 /* app runs on real fill-ups.                                          */
@@ -422,12 +425,12 @@ function exportFilename(bikeName, ext) {
 function sampleStore() {
   var s = emptyStore();
   var rows = [
-    { bike_key: 'b1', date: '2026-10-20', odometer: 42100, gallons: 4.0, price_per_gal: 3.89, station: 'QT — 51st Ave', partial: false, notes: '' },
-    { bike_key: 'b1', date: '2026-10-27', odometer: 42285, gallons: 4.3, price_per_gal: 3.90, station: 'QT — 51st Ave', partial: false, notes: '' },
-    { bike_key: 'b1', date: '2026-11-03', odometer: 42470, gallons: 4.1, price_per_gal: 3.80, station: 'Chevron — Bell Rd', partial: false, notes: '' },
-    { bike_key: 'b1', date: '2026-11-10', odometer: 42640, gallons: 4.0, price_per_gal: 4.00, station: 'QT — 51st Ave', partial: true, notes: 'topped off before the ride' },
-    { bike_key: 'b1', date: '2026-11-17', odometer: 42820, gallons: 4.2, price_per_gal: 3.95, station: 'Shell — 83rd Ave', partial: false, notes: '' },
-    { bike_key: 'b1', date: '2026-11-24', odometer: 43005, gallons: 4.3, price_per_gal: 3.89, station: 'QT — 51st Ave', partial: false, notes: '' }
+    { bike_key: 'b1', date: '2026-10-20', odometer: 42100, gallons: 4.0, price_per_gal: 3.89, station: 'Example station', partial: false, notes: '' },
+    { bike_key: 'b1', date: '2026-10-27', odometer: 42285, gallons: 4.3, price_per_gal: 3.90, station: 'Example station', partial: false, notes: '' },
+    { bike_key: 'b1', date: '2026-11-03', odometer: 42470, gallons: 4.1, price_per_gal: 3.80, station: 'Example station B', partial: false, notes: '' },
+    { bike_key: 'b1', date: '2026-11-10', odometer: 42640, gallons: 4.0, price_per_gal: 4.00, station: 'Example station', partial: true, notes: 'topped off before the ride' },
+    { bike_key: 'b1', date: '2026-11-17', odometer: 42820, gallons: 4.2, price_per_gal: 3.95, station: 'Example station', partial: false, notes: '' },
+    { bike_key: 'b1', date: '2026-11-24', odometer: 43005, gallons: 4.3, price_per_gal: 3.89, station: 'Example station', partial: false, notes: '' }
   ];
   rows.forEach(function (r) { addFillup(s, r); });
   return s;
@@ -497,6 +500,97 @@ if (typeof document !== 'undefined') {
     var b = null;
     try { b = profile ? profile.getBike(key) : null; } catch (e) { b = null; }
     return b ? b.name : key;
+  }
+
+
+  /* --- bike-profile-first (Dec 20, 2026) ---
+   * First run starts with the bike: pick one and the app scopes to
+   * it (lists, forms, summary, per-bike export; the redundant bike
+   * dropdowns hide). "All bikes" browses everything — profile-first,
+   * never profile-locked. The choice is stored per app
+   * (SELECTED_BIKE_KEY) so this app works standalone; whether the
+   * roster itself is shared across installed apps on a phone is
+   * unverified (localStorage isolation probe still open), so no
+   * cross-app claim is made in the UI. */
+  var selectedBike = null; /* null = not chosen yet, 'all', or a roster key */
+  var pickerExpanded = false; /* chosen state collapses to one bar */
+  try { selectedBike = storage.getItem(SELECTED_BIKE_KEY); } catch (e) { selectedBike = null; }
+  function scopedKey() {
+    if (!selectedBike || selectedBike === 'all' || !profile) return null;
+    return profile.getBike(selectedBike) ? selectedBike : null;
+  }
+  function setSelectedBike(v) {
+    selectedBike = v;
+    pickerExpanded = false;
+    try { storage.setItem(SELECTED_BIKE_KEY, v); } catch (e) { /* memory only */ }
+    renderAll();
+  }
+  function isDemoBike(b) { return /\(demo\)\s*$/.test(b.name || ''); }
+  function renderPicker() {
+    var host = el('bike-choices');
+    if (!host) return;
+    if (selectedBike && selectedBike !== 'all' && !scopedKey()) selectedBike = null;
+    var key = scopedKey();
+    el('bike-picker-heading').textContent = selectedBike ? 'Your bike' : 'Start with your bike';
+    el('bike-picker-note').textContent = key
+      ? 'Showing ' + bikeName(key) + ' only. Tap All bikes to browse everything.'
+      : (selectedBike === 'all'
+        ? 'Browsing everything. Tap a bike to scope this app to it.'
+        : 'Pick your bike and this app is just for that bike. No bike of your own yet? Add yours — or browse everything.');
+    if (selectedBike && !pickerExpanded) {
+      el('bike-picker-note').textContent = key ? 'This app is set to this bike.' : 'Browsing everything.';
+      host.innerHTML = '<button type="button" class="bike-choice selected" data-change-bike="1">' +
+        escapeHtml(key ? bikeName(key) : 'All bikes — browse everything') +
+        '<span class="demo-tag">CHANGE</span></button>';
+      host.querySelector('[data-change-bike]').addEventListener('click', function () {
+        pickerExpanded = true; renderPicker();
+      });
+      return;
+    }
+    var html = '';
+    bikes().forEach(function (b) {
+      html += '<button type="button" class="bike-choice' + (key === b.key ? ' selected' : '') +
+        '" data-pick-bike="' + escapeHtml(b.key) + '" aria-pressed="' + (key === b.key) + '">' +
+        escapeHtml(b.name) + (isDemoBike(b) ? '<span class="demo-tag">DEMO</span>' : '') + '</button>';
+    });
+    html += '<button type="button" class="bike-choice' + (selectedBike === 'all' ? ' selected' : '') +
+      '" data-pick-bike="all" aria-pressed="' + (selectedBike === 'all') + '">All bikes — browse everything</button>';
+    html += '<button type="button" class="bike-choice" data-add-bike="1">Add your bike</button>';
+    host.innerHTML = html;
+    host.querySelectorAll('[data-pick-bike]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setSelectedBike(btn.getAttribute('data-pick-bike')); });
+    });
+    var addBtn = host.querySelector('[data-add-bike]');
+    if (addBtn) addBtn.addEventListener('click', function () {
+      showView('bikes');
+      var n = el('bike-name'); if (n) n.focus();
+    });
+  }
+  function applyScope() {
+    var key = scopedKey();
+    var content = el('scoped-content');
+    if (content) content.style.display = selectedBike ? '' : 'none';
+    document.querySelectorAll('.bike-select-wrap').forEach(function (w) {
+      w.style.display = key ? 'none' : '';
+    });
+    return key;
+  }
+  function removeBike(key) {
+    var b = profile ? profile.getBike(key) : null;
+    if (!b) return;
+    if (!window.confirm('Remove "' + b.name + '" from your bikes? Its records in this app are NOT deleted — they stay in your backup, under the bike\u2019s key.')) return;
+    profile.removeBike(key);
+    if (selectedBike === key) {
+      selectedBike = null;
+      try { storage.removeItem(SELECTED_BIKE_KEY); } catch (e) { /* memory only */ }
+    }
+    renderAll();
+    toast('Removed ' + b.name + '.');
+  }
+  function wireRemoveButtons(host) {
+    host.querySelectorAll('[data-remove-bike]').forEach(function (btn) {
+      btn.addEventListener('click', function () { removeBike(btn.getAttribute('data-remove-bike')); });
+    });
   }
 
   function el(id) { return document.getElementById(id); }
@@ -614,7 +708,7 @@ if (typeof document !== 'undefined') {
     var list = bikes();
     var html = '';
     if (!list.length) {
-      html = '<p class="muted">No bikes yet. The shared roster starts with the 1995 Fat Boy, the 1990 Softail, and the 1947 Knucklehead — add yours below.</p>';
+      html = '<p class="muted">No bikes yet — add yours below and the log scopes to it.</p>';
     } else {
       html = '<ul class="bike-list">';
       list.forEach(function (b) {
@@ -623,22 +717,34 @@ if (typeof document !== 'undefined') {
           (b.year ? ' (' + escapeHtml(String(b.year)) + ')' : '') +
           (b.model ? ' — ' + escapeHtml(b.model) : '') +
           '<br><span class="muted">' + s.fillups + ' fill-ups' +
-          (s.fillups ? ' — avg ' + fmtMpg(s.avgMpg) + ' MPG' : '') + '</span></li>';
+          (s.fillups ? ' — avg ' + fmtMpg(s.avgMpg) + ' MPG' : '') + '</span>' +
+          '<button type="button" class="mini danger" data-remove-bike="' + escapeHtml(b.key) + '">Remove</button></li>';
       });
       html += '</ul>';
     }
     el('bikes-list').innerHTML = html;
+    wireRemoveButtons(el('bikes-list'));
   }
 
   function renderData() {
     var total = allBikeStats(store);
     el('data-counts').textContent = total.fillups + ' fill-ups — ' +
       total.totalGallons.toFixed(2) + ' gal — ' + fmtMoney(total.totalCost) +
-      ' — ' + bikes().length + ' bikes on the shared roster.';
+      ' — ' + bikes().length + ' bikes in your roster.';
   }
 
   function renderAll() {
     fillBikeSelects();
+    renderPicker();
+    var key = applyScope();
+    if (key) {
+      el('log-bike').value = key;
+      if (!editingId) el('f-bike').value = key;
+      el('summary-bike').value = key;
+      el('export-bike').value = key;
+    } else if (selectedBike === 'all') {
+      el('summary-bike').value = '';
+    }
     renderLog();
     renderSummary();
     renderBikes();
@@ -657,6 +763,8 @@ if (typeof document !== 'undefined') {
     el('fillup-submit').textContent = 'Log fill-up';
     el('fillup-cancel').style.display = 'none';
     el('form-heading').textContent = 'Log a fill-up';
+    var key = applyScope();
+    if (key) el('f-bike').value = key;
   }
 
   function startEdit(id) {
@@ -674,6 +782,9 @@ if (typeof document !== 'undefined') {
     el('fillup-submit').textContent = 'Save changes';
     el('fillup-cancel').style.display = '';
     el('form-heading').textContent = 'Edit fill-up';
+    document.querySelectorAll('.bike-select-wrap').forEach(function (w) { w.style.display = ''; });
+    var moreOpts = document.querySelector('#fillup-form details.more');
+    if (moreOpts) moreOpts.open = true; /* editing: show every field */
     el('form-heading').scrollIntoView();
     el('f-odometer').focus();
   }
@@ -682,7 +793,7 @@ if (typeof document !== 'undefined') {
     b.addEventListener('click', function () { showView(b.getAttribute('data-view')); });
   });
 
-  el('log-bike').addEventListener('change', renderLog);
+  el('log-bike').addEventListener('change', function () { el('f-bike').value = el('log-bike').value; renderLog(); });
   el('summary-bike').addEventListener('change', renderSummary);
 
   el('fillup-form').addEventListener('submit', function (e) {
@@ -729,8 +840,9 @@ if (typeof document !== 'undefined') {
       notes: el('bike-notes').value.trim()
     });
     el('bike-form').reset();
-    renderAll();
-    toast('Bike added to the shared roster (' + key + ').');
+    setSelectedBike(key);
+    showView('log');
+    toast('Bike added — the log is set to ' + name + '.');
   });
 
   el('export-btn').addEventListener('click', function () {
@@ -792,10 +904,10 @@ if (typeof document !== 'undefined') {
     });
     saveStore();
     renderAll();
-    toast(added ? 'Example fill-ups loaded on the 1995 Fat Boy.' : 'Example fill-ups are already in the log.');
+    toast(added ? 'Example fill-ups loaded on the demo Fat Boy.' : 'Example fill-ups are already in the log.');
   });
   el('clear-btn').addEventListener('click', function () {
-    if (!window.confirm('Delete all fuel-log fill-ups? The shared bike roster is NOT touched — only this app\u2019s fill-ups go.')) return;
+    if (!window.confirm('Delete all fuel-log fill-ups? Your bike roster is NOT touched — only this app\u2019s fill-ups go.')) return;
     var keepNextId = store.next_id;
     store = emptyStore();
     if (keepNextId) store.next_id = keepNextId;
@@ -815,7 +927,7 @@ if (typeof module !== 'undefined' && module.exports) {
   var BikeProfileModule = null;
   try { BikeProfileModule = require('./bike-profile.js'); } catch (e) { BikeProfileModule = null; }
   module.exports = {
-    STORAGE_KEY: STORAGE_KEY, VERSION: VERSION,
+    STORAGE_KEY: STORAGE_KEY, VERSION: VERSION, SELECTED_BIKE_KEY: SELECTED_BIKE_KEY,
     round2: round2, round1: round1, isDateISO: isDateISO, todayISO: todayISO,
     fmtMoney: fmtMoney, fmtMpg: fmtMpg, fmtCostPerMile: fmtCostPerMile,
     slugify: slugify, escapeHtml: escapeHtml,
