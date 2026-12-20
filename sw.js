@@ -1,8 +1,11 @@
 /* Fuel Log service worker — app-shell cache so the logbook
  * works offline in the garage. Version the cache name on release. */
 var CACHE_PREFIX = 'fuel-log-';
-var CACHE = CACHE_PREFIX + 'v9';
+var CACHE = CACHE_PREFIX + 'v11';
 var ASSETS = [
+  './bike-families.js',
+  './bike-art.js',
+  './bike-picker.js',
   './', './index.html', './styles.css', './polish.css', './app.js', './polish.js', './bike-hero.js',
   './sw-update.js', './bike-profile.js',
   './manifest.webmanifest',
