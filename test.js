@@ -293,8 +293,8 @@ check('export filename falls back to bike for an empty name',
   check('id counter survives a backup round-trip (no reuse after delete)',
     backup.next_id === 7 && app.nextFillupId(backup) === 'f7');
   var sw = require('fs').readFileSync(__dirname + '/sw.js', 'utf8');
-  check('service worker deletes only its own cache prefix (v7)',
-    sw.indexOf("CACHE_PREFIX + 'v7'") >= 0 &&
+  check('service worker deletes only its own cache prefix (v8)',
+    sw.indexOf("CACHE_PREFIX + 'v8'") >= 0 &&
     sw.indexOf('k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE') >= 0);
   check('LICENSE, NOTICE.md, and non-affiliation disclaimer ship',
     require('fs').readFileSync(__dirname + '/LICENSE', 'utf8').indexOf('MIT License') === 0 &&

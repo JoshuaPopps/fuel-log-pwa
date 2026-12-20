@@ -1,13 +1,14 @@
 /* Fuel Log service worker — app-shell cache so the logbook
  * works offline in the garage. Version the cache name on release. */
 var CACHE_PREFIX = 'fuel-log-';
-var CACHE = CACHE_PREFIX + 'v7';
+var CACHE = CACHE_PREFIX + 'v8';
 var ASSETS = [
-  './', './index.html', './styles.css', './app.js',
+  './', './index.html', './styles.css', './polish.css', './app.js', './polish.js',
   './sw-update.js', './bike-profile.js',
   './manifest.webmanifest',
   './assets/hero-fuel-log.svg',
-  './icons/icon-192.png', './icons/icon-512.png'
+  './icons/icon-192.png', './icons/icon-512.png',
+  './icons/maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', function (event) {
